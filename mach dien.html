@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mạch Điện Mê Cung - Nối Dây Từ A Đến B</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Chakra Petch', sans-serif;
+            background-color: #060913;
+            color: #e2e8f0;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Nền họa tiết bảng mạch PCB tinh tế */
+        .pcb-bg {
+            background-color: #060913;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.14) 0%, transparent 55%),
+                linear-gradient(rgba(15, 23, 42, 0.7) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.7) 1px, transparent 1px);
+            background-size: 100% 100%, 32px 32px, 32px 32px;
+        }
+        /* Hiệu ứng phát sáng neon */
+        .neon-emerald {
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.45), inset 0 0 10px rgba(16, 185, 129, 0.2);
+        }
+        .neon-cyan {
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.45), inset 0 0 10px rgba(6, 182, 212, 0.2);
+        }
+        .tile-btn {
+            transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+        }
+        .tile-btn:active {
+            transform: scale(0.94);
+        }
+        .pipe-rotator {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: center;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.85)); }
+            50% { filter: drop-shadow(0 0 14px rgba(110, 231, 183, 1)); }
+        }
+        .energized-svg {
+            animation: pulseGlow 1.8s infinite ease-in-out;
+        }
+        @keyframes targetPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .target-pulse {
+            animation: targetPulse 1.6s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen pcb-bg flex flex-col justify-between">
+
+    <!-- Thanh Tiêu Đề & Điều Khiển Chính -->
+    <header class="w-full max-w-6xl mx-auto px-4 pt-4 pb-3 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-400/60 flex items-center justify-center neon-emerald">
+                <!-- Biểu tượng Mạch Điện SVG -->
+                <svg class="w-7 h-7 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="5" cy="12" r="2.5" fill="#10b981"/>
+                    <circle cx="19" cy="6" r="2.5"/>
+                    <circle cx="19" cy="18" r="2.5"/>
+                    <path d="M7.5 12H12l3-6h1.5M12 12l3 6h1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-display text-lg sm:text-2xl font-black tracking-wider bg-gradient-to-r from-emerald-300 via-cyan-300 to-teal-200 bg-clip-text text-transparent">
+                    MẠCH ĐIỆN MÊ CUNG
+                </h1>
+                <p class="text-xs text-slate-400">Xoay các ô vuông để dẫn dòng điện từ nguồn <span class="text-emerald-400 font-bold">A</span> đến đích <span class="text-rose-400 font-bold">B</span></p>
+            </div>
+        </div>
+
+        <!-- Chọn Độ Khó & Âm Thanh -->
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 text-xs font-bold">
+                <button data-diff="easy" class="diff-btn px-2.5 py-1.5 rounded-lg transition cursor-pointer bg-emerald-500 text-slate-950">
+                    Dễ (5×5)
+                </button>
+                <button data-diff="medium" class="diff-btn px-2.5 py-1.5 rounded-lg transition cursor-pointer text-slate-300 hover:text-white">
+                    Vừa (6×6)
+                </button>
+                <button data-diff="hard" class="diff-btn px-2.5 py-1.5 rounded-lg transition cursor-pointer text-slate-300 hover:text-white">
+                    Khó (8×8)
+                </button>
+            </div>
+
+            <button id="btnMute" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+                <span id="muteIcon">🔊</span>
+                <span class="hidden sm:inline" id="muteLabel">Âm thanh</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Khu Vực Chơi Game Trung Tâm -->
+    <main class="w-full max-w-6xl mx-auto px-3 sm:px-4 py-3 flex-1 flex flex-col lg:flex-row items-center justify-center gap-5">
+        
+        <!-- Bảng Thông Số & Nút Chức Năng (Cột Trái trên Desktop / Trên cùng trên Mobile) -->
+        <aside class="w-full lg:w-72 flex flex-col gap-3">
+            <!-- Thẻ Thống Kê Trận Đấu -->
+            <div class="grid grid-cols-3 lg:grid-cols-1 gap-2.5 bg-slate-900/85 border border-slate-800 rounded-2xl p-3.5 shadow-xl">
+                <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Cấp Độ</span>
+                    <span id="statLevel" class="font-display text-lg sm:text-xl font-black text-emerald-400">MÀN 1</span>
+                </div>
+
+                <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Số Bước Xoay</span>
+                    <span id="statMoves" class="font-display text-lg sm:text-xl font-black text-cyan-300">0</span>
+                </div>
+
+                <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Thời Gian</span>
+                    <span id="statTime" class="font-display text-lg sm:text-xl font-black text-amber-300">00:00</span>
+                </div>
+            </div>
+
+            <!-- Thanh Trạng Thái Mạch Điện -->
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-3.5 shadow-xl">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                    <span class="text-slate-400 font-semibold">Ô Đã Thông Mạch:</span>
+                    <span id="statPowered" class="font-display font-bold text-emerald-400">1 / 25</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                    <div id="powerProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 10%"></div>
+                </div>
+                <p id="statusMessage" class="mt-2.5 text-xs text-slate-300 leading-relaxed">
+                    ⚡ Dòng điện màu <span class="text-emerald-400 font-bold">xanh ngọc</span> đang chạy từ điểm <span class="text-emerald-300 font-bold">A</span>. Hãy xoay các ô để dẫn điện tới <span class="text-rose-400 font-bold">B</span>!
+                </p>
+            </div>
+
+            <!-- Các Nút Điều Khiển Màn Chơi -->
+            <div class="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
+                <button id="btnReset" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-100 flex items-center justify-center gap-2 transition cursor-pointer shadow-md">
+                    <span>🔄</span>
+                    <span>Chơi Lại Màn Này</span>
+                </button>
+                <button id="btnNewMap" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 transition cursor-pointer shadow-lg">
+                    <span>✨</span>
+                    <span>Tạo Màn Mới</span>
+                </button>
+            </div>
+
+            <!-- Hướng Dẫn Thao Tác Nhanh -->
+            <div class="hidden lg:block bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3.5 text-xs text-slate-400 space-y-1.5">
+                <div class="font-bold text-slate-200 mb-1">💡 Mẹo điều khiển:</div>
+                <div>• <strong class="text-emerald-300">Chuột trái / Chạm:</strong> Xoay ô 90° theo chiều kim đồng hồ.</div>
+                <div>• <strong class="text-cyan-300">Chuột phải:</strong> Xoay ô 90° ngược chiều kim đồng hồ.</div>
+                <div>• Điểm <strong class="text-emerald-400">A</strong> và <strong class="text-rose-400">B</strong> được cố định vị trí.</div>
+            </div>
+        </aside>
+
+        <!-- Khung Lưới Mê Cung Mạch Điện (Board) -->
+        <section class="flex-1 w-full flex flex-col items-center justify-center">
+            <div class="relative p-2.5 sm:p-4 rounded-2xl bg-slate-900/90 border-2 border-slate-700/90 shadow-[0_0_50px_rgba(0,0,0,0.85)] w-full max-w-[min(88vw,560px)] aspect-square flex items-center justify-center">
+                <!-- Lưới các ô vuông sẽ được render bằng JS -->
+                <div id="gridContainer" class="w-full h-full grid gap-1.5 sm:gap-2"></div>
+            </div>
+            <p class="mt-2.5 text-[11px] sm:text-xs text-slate-400 text-center lg:hidden">
+                Chạm vào ô để xoay 90° • Chuột phải để xoay ngược lại
+            </p>
+        </section>
+    </main>
+
+    <!-- Modal Chúc Mừng Chiến Thắng -->
+    <div id="winModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-emerald-400/70 rounded-3xl max-w-md w-full p-6 text-center shadow-[0_0_50px_rgba(16,185,129,0.4)] transform transition-all">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400 flex items-center justify-center text-3xl neon-emerald">
+                ⚡
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold tracking-widest uppercase mb-2">
+                MẠCH ĐIỆN ĐÃ THÔNG!
+            </span>
+            <h2 class="font-display text-2xl sm:text-3xl font-black text-white mb-1">
+                HOÀN THÀNH <span id="winLevelText" class="text-emerald-400">MÀN 1</span>!
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-300 mb-5">
+                Năng lượng từ nguồn A đã truyền tải thành công tới trạm đích B!
+            </p>
+
+            <!-- Tổng Kết Thành Tích -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3">
+                    <div class="text-xs text-slate-400">Tổng Bước Xoay</div>
+                    <div id="winMovesText" class="font-display text-2xl font-black text-cyan-300 mt-0.5">12</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3">
+                    <div class="text-xs text-slate-400">Thời Gian</div>
+                    <div id="winTimeText" class="font-display text-2xl font-black text-amber-300 mt-0.5">00:18</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button id="btnModalReplay" class="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold text-slate-200 transition cursor-pointer">
+                    🔄 Chơi Lại
+                </button>
+                <button id="btnNextLevel" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-display text-sm font-black tracking-wide shadow-lg transition transform hover:scale-105 cursor-pointer">
+                    MÀN TIẾP THEO ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. HỆ THỐNG ÂM THANH TỔNG HỢP (WEB AUDIO API)
+         * ============================================================================
+         */
+        class CircuitAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // Tiếng xoay công tắc cơ học nhẹ nhàng
+            playRotate(reverse = false) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(reverse ? 380 : 320, now);
+                osc.frequency.exponentialRampToValueAtTime(reverse ? 220 : 520, now + 0.07);
+
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.085);
+            }
+
+            // Tiếng xẹt điện nhẹ khi nối thông thêm nhánh mới
+            playSpark(pitchBoost = 0) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                const baseFreq = 580 + Math.min(400, pitchBoost * 25);
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.14);
+
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            // Giai điệu chiến thắng khi thông mạch tới B
+            playWin() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+
+                    gain.gain.setValueAtTime(0.16, now + idx * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.45);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.09);
+                    osc.stop(now + idx * 0.09 + 0.46);
+                });
+            }
+        }
+
+        const audio = new CircuitAudio();
+
+        /**
+         * ============================================================================
+         * 2. CẤU TRÚC DỮ LIỆU ĐƯỜNG DẪN & HƯỚNG KẾT NỐI
+         * ============================================================================
+         */
+        const BASE_PORTS = {
+            end: [1],
+            line: [1, 3],
+            elbow: [0, 1],
+            tee: [0, 1, 2],
+            cross: [0, 1, 2, 3]
+        };
+
+        const DIRS = [
+            { dr: -1, dc: 0, opposite: 2 }, // 0: Trên
+            { dr: 0, dc: 1, opposite: 3 },  // 1: Phải
+            { dr: 1, dc: 0, opposite: 0 },  // 2: Dưới
+            { dr: 0, dc: -1, opposite: 1 }  // 3: Trái
+        ];
+
+        function getOpenPorts(type, rotation) {
+            const normRot = ((rotation % 4) + 4) % 4;
+            return BASE_PORTS[type].map(port => (port + normRot) % 4);
+        }
+
+        function determinePieceFromPorts(portsSet) {
+            const ports = Array.from(portsSet).sort((a, b) => a - b);
+            const count = ports.length;
+
+            if (count === 1) {
+                const target = ports[0];
+                for (let r = 0; r < 4; r++) {
+                    if (getOpenPorts('end', r)[0] === target) {
+                        return { type: 'end', solvedRot: r };
+                    }
+                }
+            } else if (count === 2) {
+                const diff = Math.abs(ports[0] - ports[1]);
+                if (diff === 2) {
+                    const solvedRot = ports.includes(0) ? 1 : 0;
+                    return { type: 'line', solvedRot };
+                } else {
+                    for (let r = 0; r < 4; r++) {
+                        const open = getOpenPorts('elbow', r);
+                        if (open.includes(ports[0]) && open.includes(ports[1])) {
+                            return { type: 'elbow', solvedRot: r };
+                        }
+                    }
+                }
+            } else if (count === 3) {
+                for (let r = 0; r < 4; r++) {
+                    const open = getOpenPorts('tee', r);
+                    if (ports.every(p => open.includes(p))) {
+                        return { type: 'tee', solvedRot: r };
+                    }
+                }
+            } else if (count === 4) {
+                return { type: 'cross', solvedRot: 0 };
+            }
+
+            return { type: 'line', solvedRot: 0 };
+        }
+
+        /**
+         * ============================================================================
+         * 3. TRẠNG THÁI TRÒ CHƠI & THUẬT TOÁN SINH MÊ CUNG CÓ LỜI GIẢI
+         * ============================================================================
+         */
+        let currentLevel = 1;
+        let difficultyOverride = null;
+        let gridSize = 5;
+        let board = [];
+        let startPos = { r: 0, c: 0 };
+        let endPos = { r: 4, c: 4 };
+
+        let movesCount = 0;
+        let elapsedSeconds = 0;
+        let timerInterval = null;
+        let isSolved = false;
+        let previousPoweredCount = 0;
+
+        function getTargetGridSize() {
+            if (difficultyOverride === 'easy') return 5;
+            if (difficultyOverride === 'medium') return 6;
+            if (difficultyOverride === 'hard') return 8;
+
+            if (currentLevel === 1) return 4;
+            if (currentLevel === 2) return 5;
+            if (currentLevel <= 4) return 6;
+            if (currentLevel <= 6) return 7;
+            return 8;
+        }
+
+        function generateSolvableBoard() {
+            gridSize = getTargetGridSize();
+            const N = gridSize;
+
+            const cellPorts = Array.from({ length: N }, () =>
+                Array.from({ length: N }, () => new Set())
+            );
+
+            const startR = Math.floor(Math.random() * N);
+            let endR = Math.floor(Math.random() * N);
+            if (N >= 4 && endR === startR) {
+                endR = (startR + Math.floor(N / 2)) % N;
+            }
+            startPos = { r: startR, c: 0 };
+            endPos = { r: endR, c: N - 1 };
+
+            const visited = Array.from({ length: N }, () => Array(N).fill(false));
+            const mainPath = [];
+
+            function dfsPath(r, c) {
+                visited[r][c] = true;
+                mainPath.push({ r, c });
+
+                if (r === endPos.r && c === endPos.c) {
+                    return true;
+                }
+
+                const dirIndices = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+                for (const d of dirIndices) {
+                    const nr = r + DIRS[d].dr;
+                    const nc = c + DIRS[d].dc;
+                    if (nr >= 0 && nr < N && nc >= 0 && nc < N && !visited[nr][nc]) {
+                        const isTarget = (nr === endPos.r && nc === endPos.c);
+                        if (isTarget && mainPath.length < N + 1 && Math.random() < 0.75) {
+                            continue;
+                        }
+                        if (dfsPath(nr, nc)) {
+                            cellPorts[r][c].add(d);
+                            cellPorts[nr][nc].add(DIRS[d].opposite);
+                            return true;
+                        }
+                    }
+                }
+
+                for (let d = 0; d < 4; d++) {
+                    const nr = r + DIRS[d].dr;
+                    const nc = c + DIRS[d].dc;
+                    if (nr === endPos.r && nc === endPos.c && !visited[nr][nc]) {
+                        visited[nr][nc] = true;
+                        mainPath.push({ r: nr, c: nc });
+                        cellPorts[r][c].add(d);
+                        cellPorts[nr][nc].add(DIRS[d].opposite);
+                        return true;
+                    }
+                }
+
+                mainPath.pop();
+                return false;
+            }
+
+            dfsPath(startPos.r, startPos.c);
+
+            const frontier = [...mainPath.filter(p => !(p.r === startPos.r && p.c === startPos.c) && !(p.r === endPos.r && p.c === endPos.c))];
+            while (frontier.length > 0) {
+                const randIdx = Math.floor(Math.random() * frontier.length);
+                const curr = frontier[randIdx];
+
+                const unvisitedNeighbors = [];
+                for (let d = 0; d < 4; d++) {
+                    const nr = curr.r + DIRS[d].dr;
+                    const nc = curr.c + DIRS[d].dc;
+                    if (nr >= 0 && nr < N && nc >= 0 && nc < N && !visited[nr][nc]) {
+                        unvisitedNeighbors.push({ nr, nc, d });
+                    }
+                }
+
+                if (unvisitedNeighbors.length === 0) {
+                    frontier.splice(randIdx, 1);
+                } else {
+                    const maxDegree = N >= 7 ? 4 : 3;
+                    if (cellPorts[curr.r][curr.c].size >= maxDegree && Math.random() < 0.7) {
+                        frontier.splice(randIdx, 1);
+                        continue;
+                    }
+                    const chosen = unvisitedNeighbors[Math.floor(Math.random() * unvisitedNeighbors.length)];
+                    visited[chosen.nr][chosen.nc] = true;
+                    cellPorts[curr.r][curr.c].add(chosen.d);
+                    cellPorts[chosen.nr][chosen.nc].add(DIRS[chosen.d].opposite);
+                    frontier.push({ r: chosen.nr, c: chosen.nc });
+                }
+            }
+
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    if (cellPorts[r][c].size === 0) {
+                        const fallbackTypes = ['line', 'elbow', 'tee'];
+                        const t = fallbackTypes[Math.floor(Math.random() * fallbackTypes.length)];
+                        BASE_PORTS[t].forEach(p => cellPorts[r][c].add(p));
+                    }
+                }
+            }
+
+            board = Array.from({ length: N }, (_, r) =>
+                Array.from({ length: N }, (_, c) => {
+                    const isStart = (r === startPos.r && c === startPos.c);
+                    const isEnd = (r === endPos.r && c === endPos.c);
+                    const { type, solvedRot } = determinePieceFromPorts(cellPorts[r][c]);
+
+                    let initialRot = solvedRot;
+                    if (!isStart && !isEnd) {
+                        const offset = 1 + Math.floor(Math.random() * 3);
+                        initialRot = (solvedRot + offset) % 4;
+                    }
+
+                    return {
+                        r,
+                        c,
+                        type,
+                        solvedRot,
+                        rotation: initialRot,
+                        visualAngle: initialRot * 90,
+                        isStart,
+                        isEnd,
+                        powered: isStart
+                    };
+                })
+            );
+
+            evaluateCircuit(false);
+            if (isSolved) {
+                const mid = mainPath[Math.floor(mainPath.length / 2)];
+                if (mid && !board[mid.r][mid.c].isStart && !board[mid.r][mid.c].isEnd) {
+                    board[mid.r][mid.c].rotation = (board[mid.r][mid.c].rotation + 1) % 4;
+                    board[mid.r][mid.c].visualAngle = board[mid.r][mid.c].rotation * 90;
+                }
+            }
+
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    board[r][c].initialRotation = board[r][c].rotation;
+                }
+            }
+
+            movesCount = 0;
+            elapsedSeconds = 0;
+            isSolved = false;
+            previousPoweredCount = 0;
+
+            startTimer();
+            evaluateCircuit(false);
+            renderBoard();
+            updateStatsUI();
+        }
+
+        /**
+         * ============================================================================
+         * 4. LAN TRUYỀN DÒNG ĐIỆN REAL-TIME (BFS TỪ ĐIỂM NGUỒN A)
+         * ============================================================================
+         */
+        function evaluateCircuit(playSoundEffects = true) {
+            const N = gridSize;
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    board[r][c].powered = false;
+                }
+            }
+
+            const queue = [board[startPos.r][startPos.c]];
+            board[startPos.r][startPos.c].powered = true;
+            let poweredCount = 1;
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                const openDirs = getOpenPorts(curr.type, curr.rotation);
+
+                for (const d of openDirs) {
+                    const nr = curr.r + DIRS[d].dr;
+                    const nc = curr.c + DIRS[d].dc;
+
+                    if (nr >= 0 && nr < N && nc >= 0 && nc < N) {
+                        const neighbor = board[nr][nc];
+                        if (!neighbor.powered) {
+                            const neighborOpen = getOpenPorts(neighbor.type, neighbor.rotation);
+                            if (neighborOpen.includes(DIRS[d].opposite)) {
+                                neighbor.powered = true;
+                                poweredCount++;
+                                queue.push(neighbor);
+                            }
+                        }
+                    }
+                }
+            }
+
+            const targetCell = board[endPos.r][endPos.c];
+            const newlySolved = targetCell.powered && !isSolved;
+            isSolved = targetCell.powered;
+
+            if (playSoundEffects) {
+                if (newlySolved) {
+                    stopTimer();
+                    audio.playWin();
+                    setTimeout(showWinModal, 420);
+                } else if (poweredCount > previousPoweredCount) {
+                    audio.playSpark(poweredCount);
+                }
+            }
+
+            previousPoweredCount = poweredCount;
+            return poweredCount;
+        }
+
+        /**
+         * ============================================================================
+         * 5. VẼ SVG MẠCH ĐIỆN & CẬP NHẬT GIAO DIỆN LƯỚI
+         * ============================================================================
+         */
+        function buildTileSVG(cell) {
+            const isPowered = cell.powered;
+            const wireColor = isPowered ? '#10b981' : '#334155';
+            const coreColor = isPowered ? '#a7f3d0' : '#475569';
+            const svgClass = isPowered ? 'energized-svg' : '';
+
+            let paths = '';
+            if (cell.type === 'end') {
+                paths = `<line x1="50" y1="50" x2="100" y2="50" stroke="${wireColor}" stroke-width="18" stroke-linecap="round"/>
+                         <line x1="50" y1="50" x2="100" y2="50" stroke="${coreColor}" stroke-width="5" stroke-linecap="round"/>`;
+            } else if (cell.type === 'line') {
+                paths = `<line x1="0" y1="50" x2="100" y2="50" stroke="${wireColor}" stroke-width="18"/>
+                         <line x1="0" y1="50" x2="100" y2="50" stroke="${coreColor}" stroke-width="5"/>`;
+            } else if (cell.type === 'elbow') {
+                paths = `<path d="M 50 0 L 50 50 L 100 50" fill="none" stroke="${wireColor}" stroke-width="18" stroke-linejoin="round"/>
+                         <path d="M 50 0 L 50 50 L 100 50" fill="none" stroke="${coreColor}" stroke-width="5" stroke-linejoin="round"/>`;
+            } else if (cell.type === 'tee') {
+                paths = `<line x1="50" y1="0" x2="50" y2="100" stroke="${wireColor}" stroke-width="18"/>
+                         <line x1="50" y1="50" x2="100" y2="50" stroke="${wireColor}" stroke-width="18"/>
+                         <line x1="50" y1="0" x2="50" y2="100" stroke="${coreColor}" stroke-width="5"/>
+                         <line x1="50" y1="50" x2="100" y2="50" stroke="${coreColor}" stroke-width="5"/>
+                         <circle cx="50" cy="50" r="8" fill="${coreColor}"/>`;
+            } else if (cell.type === 'cross') {
+                paths = `<line x1="50" y1="0" x2="50" y2="100" stroke="${wireColor}" stroke-width="18"/>
+                         <line x1="0" y1="50" x2="100" y2="50" stroke="${wireColor}" stroke-width="18"/>
+                         <line x1="50" y1="0" x2="50" y2="100" stroke="${coreColor}" stroke-width="5"/>
+                         <line x1="0" y1="50" x2="100" y2="50" stroke="${coreColor}" stroke-width="5"/>
+                         <circle cx="50" cy="50" r="9" fill="${coreColor}"/>`;
+            }
+
+            let terminalBadge = '';
+            if (cell.isStart) {
+                terminalBadge = `
+                    <g>
+                        <circle cx="50" cy="50" r="28" fill="#064e3b" stroke="#34d399" stroke-width="4"/>
+                        <text x="50" y="59" text-anchor="middle" fill="#6ee7b7" font-family="Orbitron, sans-serif" font-weight="900" font-size="26">A</text>
+                    </g>
+                `;
+            } else if (cell.isEnd) {
+                const bg = isPowered ? '#064e3b' : '#4c0519';
+                const stroke = isPowered ? '#34d399' : '#fb7185';
+                const textFill = isPowered ? '#6ee7b7' : '#fda4af';
+                terminalBadge = `
+                    <g class="${isPowered ? '' : 'target-pulse'}">
+                        <circle cx="50" cy="50" r="28" fill="${bg}" stroke="${stroke}" stroke-width="4"/>
+                        <text x="50" y="59" text-anchor="middle" fill="${textFill}" font-family="Orbitron, sans-serif" font-weight="900" font-size="26">B</text>
+                    </g>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible ${svgClass}">
+                    <g class="pipe-rotator" style="transform: rotate(${cell.visualAngle}deg);">
+                        ${paths}
+                    </g>
+                    ${terminalBadge}
+                </svg>
+            `;
+        }
+
+        function renderBoard() {
+            const container = document.getElementById('gridContainer');
+            container.style.gridTemplateColumns = `repeat(${gridSize}, minmax(0, 1fr))`;
+            container.style.gridTemplateRows = `repeat(${gridSize}, minmax(0, 1fr))`;
+            container.innerHTML = '';
+
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    const cell = board[r][c];
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.dataset.r = r;
+                    btn.dataset.c = c;
+
+                    const isLocked = cell.isStart || cell.isEnd;
+                    let borderClass = cell.powered
+                        ? 'border-emerald-400/70 bg-emerald-950/35 shadow-[inset_0_0_12px_rgba(16,185,129,0.22)]'
+                        : 'border-slate-800 bg-slate-950/90 hover:border-slate-600 hover:bg-slate-900';
+
+                    if (cell.isStart) {
+                        borderClass = 'border-emerald-400 bg-emerald-950/60 cursor-default';
+                    } else if (cell.isEnd) {
+                        borderClass = cell.powered
+                            ? 'border-emerald-400 bg-emerald-950/60 cursor-default'
+                            : 'border-rose-500/80 bg-rose-950/35 cursor-default';
+                    } else {
+                        borderClass += ' cursor-pointer';
+                    }
+
+                    btn.className = `tile-btn relative w-full h-full rounded-xl border ${borderClass} flex items-center justify-center overflow-hidden p-0`;
+                    btn.innerHTML = buildTileSVG(cell);
+
+                    if (!isLocked) {
+                        btn.addEventListener('click', () => handleRotateTile(r, c, 1));
+                        btn.addEventListener('contextmenu', (e) => {
+                            e.preventDefault();
+                            handleRotateTile(r, c, -1);
+                        });
+                    }
+
+                    container.appendChild(btn);
+                }
+            }
+        }
+
+        function refreshTilesVisual() {
+            const container = document.getElementById('gridContainer');
+            const buttons = container.children;
+
+            for (let i = 0; i < buttons.length; i++) {
+                const btn = buttons[i];
+                const r = Number(btn.dataset.r);
+                const c = Number(btn.dataset.c);
+                const cell = board[r][c];
+
+                if (!cell.isStart && !cell.isEnd) {
+                    btn.className = cell.powered
+                        ? 'tile-btn relative w-full h-full rounded-xl border border-emerald-400/70 bg-emerald-950/35 shadow-[inset_0_0_12px_rgba(16,185,129,0.22)] flex items-center justify-center overflow-hidden p-0 cursor-pointer'
+                        : 'tile-btn relative w-full h-full rounded-xl border border-slate-800 bg-slate-950/90 hover:border-slate-600 hover:bg-slate-900 flex items-center justify-center overflow-hidden p-0 cursor-pointer';
+                } else if (cell.isEnd) {
+                    btn.className = cell.powered
+                        ? 'tile-btn relative w-full h-full rounded-xl border border-emerald-400 bg-emerald-950/60 flex items-center justify-center overflow-hidden p-0 cursor-default'
+                        : 'tile-btn relative w-full h-full rounded-xl border border-rose-500/80 bg-rose-950/35 flex items-center justify-center overflow-hidden p-0 cursor-default';
+                }
+
+                const svgEl = btn.querySelector('svg');
+                if (svgEl) {
+                    if (cell.powered) svgEl.classList.add('energized-svg');
+                    else svgEl.classList.remove('energized-svg');
+
+                    const wireColor = cell.powered ? '#10b981' : '#334155';
+                    const coreColor = cell.powered ? '#a7f3d0' : '#475569';
+
+                    const linesAndPaths = svgEl.querySelectorAll('line, path');
+                    linesAndPaths.forEach(el => {
+                        const sw = el.getAttribute('stroke-width');
+                        if (sw === '18') el.setAttribute('stroke', wireColor);
+                        if (sw === '5') el.setAttribute('stroke', coreColor);
+                    });
+
+                    const centerDot = svgEl.querySelector('.pipe-rotator circle');
+                    if (centerDot) centerDot.setAttribute('fill', coreColor);
+
+                    const rotator = svgEl.querySelector('.pipe-rotator');
+                    if (rotator) {
+                        rotator.style.transform = `rotate(${cell.visualAngle}deg)`;
+                    }
+
+                    if (cell.isEnd) {
+                        const circle = svgEl.querySelector('g:last-child circle');
+                        const text = svgEl.querySelector('g:last-child text');
+                        const group = svgEl.querySelector('g:last-child');
+                        if (circle && text && group) {
+                            circle.setAttribute('fill', cell.powered ? '#064e3b' : '#4c0519');
+                            circle.setAttribute('stroke', cell.powered ? '#34d399' : '#fb7185');
+                            text.setAttribute('fill', cell.powered ? '#6ee7b7' : '#fda4af');
+                            if (cell.powered) group.classList.remove('target-pulse');
+                            else group.classList.add('target-pulse');
+                        }
+                    }
+                }
+            }
+        }
+
+        function handleRotateTile(r, c, delta) {
+            if (isSolved) return;
+            const cell = board[r][c];
+            if (cell.isStart || cell.isEnd) return;
+
+            cell.rotation = (cell.rotation + delta + 4) % 4;
+            cell.visualAngle += delta * 90;
+            movesCount++;
+
+            audio.playRotate(delta < 0);
+            evaluateCircuit(true);
+            refreshTilesVisual();
+            updateStatsUI();
+        }
+
+        /**
+         * ============================================================================
+         * 6. ĐỒNG HỒ, THỐNG KÊ & MODAL CHIẾN THẮNG
+         * ============================================================================
+         */
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            stopTimer();
+            timerInterval = setInterval(() => {
+                if (!isSolved) {
+                    elapsedSeconds++;
+                    document.getElementById('statTime').textContent = formatTime(elapsedSeconds);
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function updateStatsUI() {
+            document.getElementById('statLevel').textContent = `MÀN ${currentLevel}`;
+            document.getElementById('statMoves').textContent = movesCount;
+            document.getElementById('statTime').textContent = formatTime(elapsedSeconds);
+
+            const totalTiles = gridSize * gridSize;
+            const poweredCount = previousPoweredCount;
+            document.getElementById('statPowered').textContent = `${poweredCount} / ${totalTiles}`;
+            const pct = Math.min(100, Math.round((poweredCount / totalTiles) * 100));
+            document.getElementById('powerProgressBar').style.width = `${pct}%`;
+
+            const statusMsg = document.getElementById('statusMessage');
+            if (isSolved) {
+                statusMsg.innerHTML = '🎉 <span class="text-emerald-400 font-bold">MẠCH ĐIỆN HOÀN HẢO!</span> Dòng điện đã kết nối thông suốt từ A đến B!';
+            } else {
+                statusMsg.innerHTML = '⚡ Dòng điện màu <span class="text-emerald-400 font-bold">xanh ngọc</span> đang chạy từ <span class="text-emerald-300 font-bold">A</span>. Hãy xoay các ô để dẫn điện tới <span class="text-rose-400 font-bold">B</span>!';
+            }
+        }
+
+        function showWinModal() {
+            document.getElementById('winLevelText').textContent = `MÀN ${currentLevel}`;
+            document.getElementById('winMovesText').textContent = movesCount;
+            document.getElementById('winTimeText').textContent = formatTime(elapsedSeconds);
+            document.getElementById('winModal').classList.remove('hidden');
+        }
+
+        function hideWinModal() {
+            document.getElementById('winModal').classList.add('hidden');
+        }
+
+        function resetCurrentLevel() {
+            hideWinModal();
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    board[r][c].rotation = board[r][c].initialRotation;
+                    board[r][c].visualAngle = board[r][c].initialRotation * 90;
+                }
+            }
+            movesCount = 0;
+            elapsedSeconds = 0;
+            isSolved = false;
+            previousPoweredCount = 0;
+
+            startTimer();
+            evaluateCircuit(false);
+            renderBoard();
+            updateStatsUI();
+        }
+
+        /**
+         * ============================================================================
+         * 7. GẮN SỰ KIỆN CHO CÁC NÚT GIAO DIỆN
+         * ============================================================================
+         */
+        document.getElementById('btnReset').addEventListener('click', resetCurrentLevel);
+        document.getElementById('btnNewMap').addEventListener('click', () => {
+            hideWinModal();
+            generateSolvableBoard();
+        });
+
+        document.getElementById('btnModalReplay').addEventListener('click', resetCurrentLevel);
+        document.getElementById('btnNextLevel').addEventListener('click', () => {
+            hideWinModal();
+            currentLevel++;
+            generateSolvableBoard();
+        });
+
+        document.getElementById('btnMute').addEventListener('click', () => {
+            const muted = audio.toggleMute();
+            document.getElementById('muteIcon').textContent = muted ? '🔇' : '🔊';
+            document.getElementById('muteLabel').textContent = muted ? 'Đã tắt tiếng' : 'Âm thanh';
+        });
+
+        const diffButtons = document.querySelectorAll('.diff-btn');
+        diffButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                diffButtons.forEach(b => {
+                    b.classList.remove('bg-emerald-500', 'text-slate-950');
+                    b.classList.add('text-slate-300');
+                });
+                btn.classList.add('bg-emerald-500', 'text-slate-950');
+                btn.classList.remove('text-slate-300');
+
+                difficultyOverride = btn.dataset.diff;
+                hideWinModal();
+                generateSolvableBoard();
+            });
+        });
+
+        window.onload = function () {
+            generateSolvableBoard();
+        };
+    </script>
+</body>
+</html>
